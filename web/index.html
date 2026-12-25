@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Lab</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main>
+  <header class="hero">
+    <svg viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0,104 L40,90 70,98 115,62 150,74 190,44 230,60 275,26 310,40 350,14 400,22" fill="none" stroke="#fff" stroke-width="3"/>
+      <g fill="#fff"><rect x="60" y="78" width="9" height="26"/><rect x="130" y="56" width="9" height="30"/><rect x="200" y="36" width="9" height="34"/><rect x="290" y="20" width="9" height="30"/><rect x="360" y="6" width="9" height="26"/></g>
+    </svg>
+    <h1>Strategy Lab</h1>
+    <p>Backtest day trading and swing strategies on NSE stocks. For education only, not investment advice.</p>
+    <div class="pills" id="heroPills"></div>
+  </header>
+
+  <section class="card blue">
+    <div class="head"><span class="step">1</span><h2>Pick a stock</h2></div>
+    <div class="row">
+      <div class="search">
+        <input id="q" placeholder="🔍 Type any letter: R for Reliance, T for TCS..." autocomplete="off" aria-label="Search stock">
+        <div id="suggest" class="hidden"></div>
+      </div>
+      <div class="row quick" id="quick"></div>
+    </div>
+    <div id="stockStatus" class="muted" style="margin-top:8px"></div>
+  </section>
+
+  <section class="card teal hidden" id="overview">
+    <div class="row spread">
+      <div><h2 id="name"></h2><div class="muted small" id="meta"></div></div>
+      <button class="primary" id="openTest">Test strategies ↓</button>
+    </div>
+    <div class="tiles" id="stockTiles"></div>
+    <div id="warnings"></div>
+    <div class="row spread">
+      <div class="legend"><span><i class="key" style="background:var(--s1)"></i>Close</span><span><i class="key" style="background:var(--s2)"></i>50 DMA</span><span><i class="key" style="background:var(--s3)"></i>200 DMA</span></div>
+      <div class="row" id="ranges"></div>
+    </div>
+    <div class="chart" id="priceChart"></div>
+  </section>
+
+  <section class="card violet hidden" id="setup">
+    <div class="head"><span class="step">2</span><h2>Chart and dates</h2></div>
+    <div class="label">Candle size</div>
+    <div class="timeframes" id="timeframes"></div>
+    <div class="label">Test period</div>
+    <div class="row" id="periods"></div>
+    <div class="row" style="margin-top:10px">
+      <label>From <input id="from" type="date"></label>
+      <label>To <input id="to" type="date"></label>
+      <span class="muted small" id="periodText"></span>
+    </div>
+    <div class="label">Trading costs and day trading</div>
+    <div class="row">
+      <label>Cost per round trip <input id="cost" type="number" value="0.3" step="0.05" min="0" max="5" style="width:86px"> %</label>
+      <label id="squareBox" class="hidden"><input type="checkbox" id="squareoff" checked> Sell everything at 3:15 pm (day trading)</label>
+    </div>
+    <div class="hint" id="tfHint"></div>
+  </section>
+
+  <section class="card pink hidden" id="picker">
+    <div class="head"><span class="step">3</span><h2 class="grow">Choose strategies</h2><span class="muted small" id="pickCount"></span></div>
+    <div class="row tools">
+      <input type="search" id="find" placeholder="Filter by name or condition: volume, VWAP, breakout, RSI..." aria-label="Filter strategies">
+      <div class="row" id="styles"></div>
+      <label><input type="checkbox" id="conditions" checked> Show conditions</label>
+    </div>
+    <div class="chips" id="categories"></div>
+    <div class="row" style="margin-bottom:10px">
+      <button id="selShown">Select shown</button><button id="unselShown">Unselect shown</button>
+      <button id="onlyShown">Select only shown</button>
+      <span class="muted small" id="shownText"></span>
+    </div>
+    <div class="notice hidden" id="offNote"></div>
+    <div class="library" id="library"></div>
+    <div class="runbar"><button class="primary big" id="run">Run backtest</button><span class="muted small" id="runText"></span></div>
+  </section>
+
+  <section class="card orange hidden" id="results">
+    <div class="head"><span class="step">4</span><h2 class="grow" id="resultTitle">Results</h2><button id="csv">Download CSV</button></div>
+    <div id="progressBox"><progress id="bar" value="0" max="1"></progress><div class="muted small" id="progressText"></div></div>
+    <div id="resultWarning"></div>
+    <div class="tiles" id="summary"></div>
+    <div id="leadersBox" class="hidden"><h3>Top 5 by average result per trade (20 or more trades)</h3><div class="leaders" id="leaders"></div></div>
+    <div class="notice" id="luck"></div>
+    <div class="row" style="margin-bottom:10px">
+      <input type="search" id="rFind" placeholder="Find in results" aria-label="Find in results">
+      <select id="rGroup" aria-label="Category"></select>
+      <select id="rVerdict" aria-label="Verdict"></select>
+      <label><input type="checkbox" id="enough"> Only 20+ trades</label>
+      <span class="muted small" id="rowText"></span>
+    </div>
+    <div class="scroll" style="max-height:640px"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
+    <div class="muted small" style="margin-top:8px">Click a column to sort, or a row to see its rules, chart and trades. <b>Signals</b> = candles where the buy condition was true. <b>Trades</b> = the ones taken (one position at a time). <b>Total return</b> puts all capital into each trade.</div>
+  </section>
+
+  <section class="card violet hidden" id="detail"></section>
+  <footer class="muted small">Past results do not tell what will happen next. Nothing here is a recommendation to buy or sell.</footer>
+</main>
+<script src="/app.js"></script>
+</body>
+</html>
