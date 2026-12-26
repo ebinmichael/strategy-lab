@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strategy Lab · Test trading strategies on NSE stocks</title>
+<meta name="description" content="Test day trading and swing strategies on past prices of NSE stocks. For education only, not investment advice.">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="landing">
+  <header class="hero">
+    <nav class="topbar"><b>📈 Strategy Lab</b><span><a href="/how">❓ Help</a><a class="go" href="/dashboard">Dashboard</a></span></nav>
+    <div class="herogrid">
+      <div>
+        <h1>Test your trading idea before you trust it</h1>
+        <p>Replay <b data-n="total">1,569</b> day trading and swing strategies on the past prices of any NSE stock, and see which ones held up.</p>
+        <div class="ctas">
+          <a class="enter" href="/dashboard">Enter the dashboard →</a>
+          <a class="helplink" href="/how">Help: How it works</a>
+        </div>
+      </div>
+      <svg viewBox="0 0 420 260" role="img" aria-label="Illustration of a price chart">
+        <rect x="6" y="6" width="408" height="248" rx="20" fill="#fff" fill-opacity=".13" stroke="#fff" stroke-opacity=".3"/>
+        <g stroke="#fff" stroke-opacity=".16"><path d="M26,70H394M26,122H394M26,174H394M26,226H394"/></g>
+        <g stroke="#6ff2a6" fill="#6ff2a6" stroke-width="2">
+          <path d="M52,170v54M118,128v62M184,112v58M250,86v60M316,58v66M382,34v56"/>
+          <rect x="45" y="180" width="14" height="34" rx="3"/><rect x="111" y="138" width="14" height="40" rx="3"/><rect x="177" y="120" width="14" height="36" rx="3"/>
+          <rect x="243" y="96" width="14" height="36" rx="3"/><rect x="309" y="68" width="14" height="42" rx="3"/><rect x="375" y="42" width="14" height="34" rx="3"/>
+        </g>
+        <g stroke="#ff9d9d" fill="#ff9d9d" stroke-width="2">
+          <path d="M85,162v50M151,136v44M217,116v52M283,90v48M349,60v50"/>
+          <rect x="78" y="172" width="14" height="28" rx="3"/><rect x="144" y="144" width="14" height="24" rx="3"/><rect x="210" y="126" width="14" height="30" rx="3"/>
+          <rect x="276" y="100" width="14" height="26" rx="3"/><rect x="342" y="70" width="14" height="28" rx="3"/>
+        </g>
+        <path d="M30,218L85,188 118,160 151,166 184,132 217,146 250,108 283,116 316,80 349,88 392,44" fill="none" stroke="#ffdd00" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <g font-size="12" font-weight="700" font-family="system-ui,sans-serif">
+          <rect x="92" y="96" width="52" height="24" rx="12" fill="#12894a"/><text x="118" y="112" fill="#fff" text-anchor="middle">▲ Buy</text>
+          <rect x="252" y="34" width="76" height="24" rx="12" fill="#fff"/><text x="290" y="50" fill="#4a2fc4" text-anchor="middle">🎯 Target</text>
+        </g>
+      </svg>
+    </div>
+  </header>
+
+  <div class="tiles">
+    <div class="tile"><span>Strategies</span><b data-n="total">1,569</b></div>
+    <div class="tile"><span>Buy rules / short rules</span><b><span data-n="buy">786</span> / <span data-n="short">783</span></b></div>
+    <div class="tile"><span>Swing / day trading</span><b><span data-n="swing">1,277</span> / <span data-n="day">292</span></b></div>
+    <div class="tile"><span>Candle sizes, 1 minute to weekly</span><b>7</b></div>
+  </div>
+
+  <section class="card pink">
+    <h2>17 kinds of strategy</h2>
+    <div class="kinds" id="kinds"></div>
+  </section>
+
+  <section class="card teal">
+    <h2>What you get</h2>
+    <div class="features">
+      <div style="--hue:210"><i>🔎</i><b>Any NSE stock</b><p>Type one letter and pick from the list.</p></div>
+      <div style="--hue:36"><i>⚡</i><b>Live results</b><p>Results appear one by one. Stop whenever you like.</p></div>
+      <div style="--hue:292"><i>📅</i><b>Your own dates</b><p>Choose the candle size, the period and the trading cost.</p></div>
+      <div style="--hue:158"><i>🏆</i><b>Clear verdicts</b><p>Held up, lost money or too few trades, category by category.</p></div>
+      <div style="--hue:350"><i>📊</i><b>Every trade shown</b><p>Open any result to see its rules, chart and trades.</p></div>
+      <div style="--hue:250"><i>⬇️</i><b>Download CSV</b><p>Take the results into your own spreadsheet.</p></div>
+    </div>
+  </section>
+
+  <section class="card orange">
+    <h2>Four steps</h2>
+    <ol class="steps">
+      <li style="--hue:215"><em>1</em><b>Pick a stock</b><span>Reliance, TCS or any other.</span></li>
+      <li style="--hue:262"><em>2</em><b>Pick chart and dates</b><span>Daily candles or down to 1 minute.</span></li>
+      <li style="--hue:315"><em>3</em><b>Pick strategies</b><span>The classic 146, or all of them.</span></li>
+      <li style="--hue:18"><em>4</em><b>Run and compare</b><span>Sort, filter and open the trades.</span></li>
+    </ol>
+  </section>
+
+  <div class="ctaband">
+    <h2>Ready to try it?</h2>
+    <a class="enter" href="/dashboard">Enter the dashboard →</a>
+  </div>
+
+  <section class="card violet maker">
+    <img src="https://ebinmichael.in/Ebin%20Michael%20Financial%20Expert.png" alt="Ebin Michael" width="112" height="112" loading="lazy">
+    <div>
+      <div class="label">Built by</div>
+      <h2>Ebin Michael</h2>
+      <p class="muted">Financial Analyst &amp; Consultant</p>
+      <div class="contacts">
+        <a class="mail" href="mailto:connect@ebinmichael.in">✉️ connect@ebinmichael.in</a>
+        <a class="in" href="https://www.linkedin.com/in/ebinmichael" target="_blank" rel="noopener">LinkedIn</a>
+        <a class="web" href="https://ebinmichael.in/" target="_blank" rel="noopener">🌐 ebinmichael.in</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="muted small">For education only. Past results do not tell what will happen next. Nothing here is a recommendation to buy or sell.</footer>
+</main>
+<a class="coffee" href="https://ebinmichael.in/pay/" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span aria-hidden="true">☕</span><b>Buy me a coffee</b></a>
+<script>
+const KINDS = [['Breakouts', '🚀', 232], ['Moving averages', '📈', 210], ['Trend following', '🧭', 262], ['Momentum', '⚡', 12],
+  ['Pullbacks', '↩️', 190], ['Mean reversion', '🔁', 292], ['Volume', '📊', 158], ['Candlestick patterns', '🕯️', 42],
+  ['Price action', '🧱', 28], ['Chart patterns', '📐', 118], ['Smart money', '🐋', 332], ['Calendar & events', '📅', 88],
+  ['Opening range', '🔔', 20], ['VWAP', '⚖️', 200], ['Pivots & levels', '🎯', 248], ['Gaps & intraday momentum', '🌅', 350],
+  ['Time of day', '⏰', 272]];
+const say = n => n.toLocaleString('en-IN');
+function draw(list) {
+  document.getElementById('kinds').innerHTML = KINDS.map(([name, icon, hue]) => {
+    const found = list.filter(s => s.group === name).length;
+    return `<div class="kind" style="--hue:${hue}"><i>${icon}</i><span><b>${name}</b>${found ? `<small>${say(found)} strategies</small>` : ''}</span></div>`;
+  }).join('');
+}
+draw([]);
+fetch('/api/strategies').then(r => r.json()).then(list => {
+  draw(list);
+  const numbers = {total: list.length, buy: list.filter(s => s.side === 'buy').length, day: list.filter(s => s.style === 'day').length};
+  numbers.short = list.length - numbers.buy;
+  numbers.swing = list.length - numbers.day;
+  for (const el of document.querySelectorAll('[data-n]')) el.textContent = say(numbers[el.dataset.n]);
+}).catch(() => {});        // the numbers already on the page stay
+</script>
+</body>
+</html>
