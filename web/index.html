@@ -65,38 +65,48 @@
 
   <section class="card pink hidden" id="picker">
     <div class="head"><span class="step">3</span><h2 class="grow">Choose strategies</h2><span class="muted small" id="pickCount"></span></div>
+    <div class="row presets" id="presets"></div>
     <div class="row tools">
-      <input type="search" id="find" placeholder="Filter by name or condition: volume, VWAP, breakout, RSI..." aria-label="Filter strategies">
-      <div class="row" id="styles"></div>
-      <label><input type="checkbox" id="conditions" checked> Show conditions</label>
-    </div>
-    <div class="chips" id="categories"></div>
-    <div class="row" style="margin-bottom:10px">
-      <button id="selShown">Select shown</button><button id="unselShown">Unselect shown</button>
-      <button id="onlyShown">Select only shown</button>
-      <span class="muted small" id="shownText"></span>
+      <input type="search" id="find" placeholder="Search strategies" aria-label="Search strategies">
+      <div class="seg" id="sides"></div>
+      <div class="seg" id="styles"></div>
+      <label><input type="checkbox" id="conditions" checked> Show rules</label>
     </div>
     <div class="notice hidden" id="offNote"></div>
-    <div class="library" id="library"></div>
+    <div class="cats" id="categories"></div>
+    <div id="browser" class="hidden">
+      <div class="row browsehead">
+        <button type="button" id="back">← All categories</button>
+        <h3 id="browseTitle"></h3>
+        <button type="button" id="selShown">Select these</button><button type="button" id="unselShown">Unselect these</button>
+        <button type="button" id="onlyShown">Select only these</button>
+      </div>
+      <div class="library" id="library"></div>
+      <button type="button" id="more" class="hidden">Show more</button>
+    </div>
+    <div class="muted small" style="margin-top:8px">Open a category to see its ideas and pick single settings. <b>Short</b> means selling first and buying back later: day trade shorts are normal, but a swing short needs futures, which are not modelled.</div>
     <div class="runbar"><button class="primary big" id="run">Run backtest</button><span class="muted small" id="runText"></span></div>
   </section>
 
   <section class="card orange hidden" id="results">
     <div class="head"><span class="step">4</span><h2 class="grow" id="resultTitle">Results</h2><button id="csv">Download CSV</button></div>
-    <div id="progressBox"><progress id="bar" value="0" max="1"></progress><div class="muted small" id="progressText"></div></div>
+    <div id="progressBox"><progress id="bar" value="0" max="1"></progress><div class="row spread"><span class="muted small" id="progressText"></span><button type="button" id="stop" class="hidden">■ Stop</button></div></div>
     <div id="resultWarning"></div>
     <div class="tiles" id="summary"></div>
     <div id="leadersBox" class="hidden"><h3>Top 5 by average result per trade (20 or more trades)</h3><div class="leaders" id="leaders"></div></div>
+    <h3>By category (click one to see only its results)</h3><div class="groups" id="byGroup"></div>
     <div class="notice" id="luck"></div>
     <div class="row" style="margin-bottom:10px">
       <input type="search" id="rFind" placeholder="Find in results" aria-label="Find in results">
       <select id="rGroup" aria-label="Category"></select>
+      <select id="rSide" aria-label="Side"><option value="">Buy and short</option><option value="buy">Buy only</option><option value="short">Short only</option></select>
       <select id="rVerdict" aria-label="Verdict"></select>
       <label><input type="checkbox" id="enough"> Only 20+ trades</label>
       <span class="muted small" id="rowText"></span>
     </div>
     <div class="scroll" style="max-height:640px"><table><thead id="thead"></thead><tbody id="tbody"></tbody></table></div>
-    <div class="muted small" style="margin-top:8px">Click a column to sort, or a row to see its rules, chart and trades. <b>Signals</b> = candles where the buy condition was true. <b>Trades</b> = the ones taken (one position at a time). <b>Total return</b> puts all capital into each trade.</div>
+    <button type="button" id="moreRows" class="hidden">Show more</button>
+    <div class="muted small" style="margin-top:8px">Click a column to sort, or a row to see its rules, chart and trades. <b>Signals</b> = candles where the buy (or short) condition was true. <b>Trades</b> = the ones taken (one position at a time). <b>Total return</b> puts all capital into each trade.</div>
   </section>
 
   <section class="card violet hidden" id="detail"></section>
