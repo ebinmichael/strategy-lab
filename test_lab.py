@@ -9,6 +9,7 @@ import pandas as pd
 import backtest
 import data
 import engine
+import mirror
 import upstox_feed
 from catalog import BY_ID, STRATEGIES
 from strategies import Stock
@@ -121,6 +122,90 @@ class SimulatorTests(unittest.TestCase):
         trades = self.run_bars([(99, 101, 98, 100), (100, 105, 99, 102), (102, 103, 101, 102)],
                                signals(0, 95, 3, moving_target=level))
         self.assertEqual((trades[0]["reason"], trades[0]["exit"]), ("Target", 104))
+
+
+class ShortSideTests(unittest.TestCase):
+    """Selling first and buying back later."""
+
+    def run_bars(self, bars, **kw):
+        o, h, l, c = (np.array(x, dtype=float) for x in zip(*bars))
+        return engine.simulate(o, h, l, c, signals(0, 105, len(c), side=-1, **kw), cost=0.0)
+
+    def test_sells_next_open_and_covers_at_target(self):
+        trade = self.run_bars([(101, 102, 99, 100), (100, 101, 97, 98), (98, 99, 89, 92)], target_r=2)[0]
+        self.assertEqual((trade["side"], trade["entry"], trade["stop"], trade["exit"], trade["reason"]),
+                         (-1, 100, 105, 90, "Target"))
+        self.assertAlmostEqual(trade["ret"], 0.10)
+
+    def test_stop_above_comes_first_and_a_gap_covers_at_the_open(self):
+        both = self.run_bars([(101, 102, 99, 100), (100, 106, 85, 95)], target_r=2)[0]
+        self.assertEqual((both["reason"], both["exit"]), ("Stop loss", 105))
+        gap = self.run_bars([(101, 102, 99, 100), (100, 101, 99, 100), (110, 112, 108, 109)])[0]
+        self.assertEqual(gap["exit"], 110)
+        self.assertAlmostEqual(gap["ret"], -0.10)
+
+    def test_the_twin_of_the_golden_cross_is_the_death_cross(self):
+        df = fake_market(4)
+        twin = next(s for s in STRATEGIES if s["base"] == 11 and s["side"] == "short")
+        sig = twin["fn"](stock(df))
+        fast, slow = df["c"].rolling(50).mean(), df["c"].rolling(200).mean()
+        expected = (fast < slow) & (fast.shift(1) >= slow.shift(1))
+        self.assertEqual(sig.side, -1)
+        np.testing.assert_array_equal(sig.entry, expected.to_numpy())
+        np.testing.assert_allclose(sig.stop[sig.entry], df["c"].to_numpy()[sig.entry] * 1.10)   # 10% above
+
+    def test_percentages_turn_round_on_the_mirrored_chart(self):
+        x = stock(fake_market(6))
+        y = mirror.mirrored(x)
+        np.testing.assert_allclose(-y.times(y.c, 1.05), x.c * 0.95)          # "5% higher" means 5% lower
+        np.testing.assert_allclose(y.gain(y.c / y.c.shift(1)).dropna(), -(x.c / x.c.shift(1) - 1).dropna())
+        np.testing.assert_allclose(-y.h, x.l)
+
+    def test_every_buy_rule_has_one_twin(self):
+        buys = {s["id"]: s for s in STRATEGIES if s["side"] == "buy"}
+        shorts = [s for s in STRATEGIES if s["side"] == "short"]
+        self.assertEqual(sorted(s["base"] for s in shorts), sorted(set(buys) - mirror.NOT_SHORTED))
+        names = [s["name"] for s in STRATEGIES]
+        self.assertEqual(len(names), len(set(names)))
+        for s in shorts:
+            self.assertEqual((s["group"], s["tfs"]), (buys[s["base"]]["group"], buys[s["base"]]["tfs"]), s["name"])
+            self.assertNotIn("[", s["buy"] + s["stop"] + s["sell"] + s["name"])
+
+    def test_return_chart_agrees_with_a_candle_by_candle_count(self):
+        def slowly(c, trades, start, cost):
+            curve, value, done = np.ones(len(c)), 1.0, start
+            for t in trades:
+                first, last = t["entry_i"], t["exit_i"]
+                curve[done:first] = value
+                for i in range(first, last):
+                    worth = c[i] / t["entry"]
+                    if t["booked"] and i >= t["booked"][0]:
+                        worth = 0.5 * t["booked"][1] / t["entry"] + 0.5 * worth
+                    if t["side"] < 0:
+                        worth = 2 - worth
+                    curve[i] = value * max(worth - cost / 2, 0)
+                value *= 1 + t["ret"]
+                curve[last], done = value, last + 1
+            curve[done:] = value
+            return curve[start:]
+
+        x = stock(fake_market(7))
+        o, h, l, c = x.arrays
+        halves = 0
+        for s in STRATEGIES:
+            if "1d" not in s["tfs"] or s["id"] in NEEDS_FILES or s["id"] % 9:
+                continue
+            trades = engine.simulate(o, h, l, c, s["fn"](x), 0, 0.002)
+            halves += sum(bool(t["booked"]) for t in trades)
+            np.testing.assert_allclose(engine.equity_curve(c, trades, 20 if not trades else 0, 0.002),
+                                       slowly(c, trades, 20 if not trades else 0, 0.002), err_msg=s["name"])
+
+        sig = signals(0, 95, 4, partial_r=2)
+        bars = [np.array(v, dtype=float) for v in ([99, 100, 110, 108], [101, 111, 112, 109], [98, 99, 108, 107],
+                                                   [100, 110, 109, 108])]
+        trades = engine.simulate(*bars, sig, cost=0.002)
+        self.assertTrue(trades[0]["booked"])
+        np.testing.assert_allclose(engine.equity_curve(bars[3], trades, 0, 0.002), slowly(bars[3], trades, 0, 0.002))
 
 
 class NoHindsightTests(unittest.TestCase):

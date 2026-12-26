@@ -63,8 +63,24 @@ class Stock(SessionHelpers):
             self._cache[key] = make()
         return self._cache[key]
 
+    def forget(self):
+        """Drop the stored indicators (they are rebuilt when needed)."""
+        self._cache.clear()
+
     def pct(self, fraction):
         return fraction * self.scale
+
+    # Short strategies run on a mirrored copy of the chart, whose prices are negative
+    # (see mirror.py). Percentages of a price must go through these two, so they turn round too.
+    sign = 1
+
+    def times(self, level, factor):
+        """level * factor: `factor` 0.95 means 5% under it (5% over it when mirrored)."""
+        return level * (factor if self.sign > 0 else 2 - factor)
+
+    def gain(self, ratio):
+        """ratio - 1 for a ratio of two prices (the fall instead of the rise when mirrored)."""
+        return self.sign * (ratio - 1)
 
     def sma(self, n):
         return self._memo(("sma", n), lambda: self.c.rolling(n).mean())
@@ -171,13 +187,13 @@ def vcp(x):
     def window(first, last):  # bars t-first .. t-last
         high = x.h.shift(last).rolling(first - last + 1).max()
         low = x.l.shift(last).rolling(first - last + 1).min()
-        return high, low, (high - low) / high
+        return high, low, (high - low) / high.abs()
 
     _, _, range1 = window(45, 26)
     _, _, range2 = window(25, 11)
     high3, low3, range3 = window(10, 1)
     year_high = x.h.rolling(x.year).max()
-    cond = ((x.c > x.sma(50)) & (x.c > x.sma(200)) & (x.c >= (1 - x.pct(0.25)) * year_high)
+    cond = ((x.c > x.sma(50)) & (x.c > x.sma(200)) & (x.c >= x.times(year_high, 1 - x.pct(0.25)))
             & (range1 > range2) & (range2 > range3) & (range3 <= x.pct(0.08))
             & (x.c > high3) & (x.v >= 1.5 * x.avg_volume(50)))
     return make(x, fresh(cond), low3, exit=x.c < x.ema(20), partial_r=2, max_stop=x.pct(0.08))
@@ -204,7 +220,7 @@ def bull_flag(x):
         if h[p] < h[p + 1:t].max():
             continue
         pole_low = l[max(p - 15, 0):p + 1].min()
-        if h[p] / pole_low - 1 < x.pct(0.15):
+        if x.gain(h[p] / pole_low) < x.pct(0.15):
             continue
         flag_low = l[p + 1:t].min()
         if flag_low < h[p] - 0.5 * (h[p] - pole_low) or c[t - 1] >= c[p]:
@@ -227,17 +243,17 @@ def cup_handle(x):
                 continue
             left = left_from + int(h[left_from:left_to].argmax())
             rim = h[left]
-            if not (1 - x.pct(0.05)) * rim <= h[r] <= (1 + x.pct(0.05)) * rim:
+            if not x.times(rim, 1 - x.pct(0.05)) <= h[r] <= x.times(rim, 1 + x.pct(0.05)):
                 continue
-            if h[left + 1:r].max() > (1 + x.pct(0.02)) * rim:
+            if h[left + 1:r].max() > x.times(rim, 1 + x.pct(0.02)):
                 continue
             bottom = left + int(l[left:r].argmin())
-            depth = (rim - l[bottom]) / rim
+            depth = (rim - l[bottom]) / abs(rim)
             position = (bottom - left) / (r - left)
             if not (x.pct(0.12) <= depth <= x.pct(0.35) and 0.25 <= position <= 0.75):
                 continue
             handle_high, handle_low = h[r + 1:t].max(), l[r + 1:t].min()
-            if handle_low < (rim + l[bottom]) / 2 or (h[r] - handle_low) / h[r] > x.pct(0.12):
+            if handle_low < (rim + l[bottom]) / 2 or (h[r] - handle_low) / abs(h[r]) > x.pct(0.12):
                 continue
             if c[t] > handle_high and c[t - 1] <= handle_high:
                 entry[t], stop[t], target[t] = True, handle_low, c[t] + rim - l[bottom]
@@ -266,7 +282,7 @@ def darvas(x):
             elif t - bottom_i >= 3:
                 state, box_low = "box", bottom
         elif c[t] > top or c[t] < bottom:
-            if c[t] > top and c[t] >= (1 - x.pct(0.10)) * year_high[t]:
+            if c[t] > top and c[t] >= x.times(year_high[t], 1 - x.pct(0.10)):
                 entry[t], stop[t] = True, bottom
             state, top, top_i = "top", h[t], t
         trail[t] = box_low
@@ -287,7 +303,7 @@ def ma_cross(x):
 
 def golden_cross(x):
     fast, slow = x.sma(50), x.sma(200)
-    return make(x, cross_up(fast, slow), x.c * (1 - x.pct(0.10)), exit=cross_down(fast, slow))
+    return make(x, cross_up(fast, slow), x.times(x.c, 1 - x.pct(0.10)), exit=cross_down(fast, slow))
 
 
 def supertrend(x):
@@ -360,7 +376,7 @@ def fibonacci(x):
         top_i = t - 40 + int(h[t - 40:t - 2].argmax())
         top = h[top_i]
         low = l[top_i - 60:top_i].min() if top_i >= 60 else np.nan
-        if not top / low - 1 >= x.pct(0.15):
+        if not x.gain(top / low) >= x.pct(0.15):
             continue
         rise = top - low
         dip = l[t - 2:t + 1].min()
@@ -369,7 +385,7 @@ def fibonacci(x):
         if l[top_i + 1:t + 1].min() < top - 0.618 * rise:
             continue
         if c[t] > o[t] and c[t] > h[t - 1]:
-            entry[t], stop[t], target[t] = True, (top - 0.618 * rise) * (1 - x.pct(0.01)), top
+            entry[t], stop[t], target[t] = True, x.times(top - 0.618 * rise, 1 - x.pct(0.01)), top
     return make(x, entry, stop, target=target)
 
 
@@ -382,7 +398,7 @@ def three_down(x):
 def rsi2(x):
     value = ind.rsi(x.c, 2)
     cond = (value < 10) & (x.c > x.sma(200))
-    return make(x, cond, x.c * (1 - x.pct(0.08)), exit=(x.c > x.sma(5)) | (value > 70))
+    return make(x, cond, x.times(x.c, 1 - x.pct(0.08)), exit=(x.c > x.sma(5)) | (value > 70))
 
 
 def support_bounce(x):
@@ -397,8 +413,8 @@ def support_bounce(x):
             if len(cluster) < 2:
                 continue
             level = sum(cluster) / len(cluster)
-            if level * (1 - x.pct(0.02)) <= l[t] <= level * (1 + x.pct(0.01)) and c[t] > level:
-                floor = level * (1 - x.pct(0.015))
+            if x.times(level, 1 - x.pct(0.02)) <= l[t] <= x.times(level, 1 + x.pct(0.01)) and c[t] > level:
+                floor = x.times(level, 1 - x.pct(0.015))
                 above = [p for _, i, p in highs[-30:] if i >= t - 120 and p > c[t]]
                 goal = c[t] + 2 * (c[t] - floor)
                 entry[t], stop[t], target[t] = True, floor, max(min(above, default=goal), goal)
@@ -417,7 +433,7 @@ def bollinger(x):
     mid = x.sma(20)
     lower = mid - 2 * x.c.rolling(20).std(ddof=0)
     cond = (x.c.shift(1) < lower.shift(1)) & (x.c > lower)
-    return make(x, cond, x.l.rolling(2).min() * 0.999, exit=x.c >= mid)
+    return make(x, cond, x.times(x.l.rolling(2).min(), 0.999), exit=x.c >= mid)
 
 
 # ---------------------------------------------------------------- momentum
@@ -425,25 +441,25 @@ def bollinger(x):
 def relative_strength(x):
     if x.nifty is None:
         raise Unavailable("NIFTY 50 data could not be loaded.")
-    own = x.c / x.c.shift(126) - 1
-    market = x.nifty / x.nifty.shift(126) - 1
+    own = x.gain(x.c / x.c.shift(126))
+    market = x.gain(x.nifty / x.nifty.shift(126))
     good = (own > market) & (own > 0)
     ready = own.notna() & market.notna()
     first = month_start(x)
-    return make(x, first & good & ready, x.c * 0.85, exit=first & ~good & ready)
+    return make(x, first & good & ready, x.times(x.c, 0.85), exit=first & ~good & ready)
 
 
 def sector_rotation(x):
     if not x.sector or x.sector not in x.sectors:
         raise Unavailable("No matching NIFTY sector index for this stock.")
-    table = pd.DataFrame({k: s / s.shift(63) - 1 for k, s in x.sectors.items()})
+    table = pd.DataFrame({k: x.gain(s / s.shift(63)) for k, s in x.sectors.items()})
     rank = table.rank(axis=1, ascending=False)[x.sector]
     index = x.sectors[x.sector]
     above = index > index.rolling(200).mean()
     # A "top 3" place only means something once enough sector indices have data.
     ready = rank.notna() & index.rolling(200).mean().notna() & (table.notna().sum(axis=1) >= 6)
     first = month_start(x)
-    return make(x, first & (rank <= 3) & above & ready, x.c * 0.90,
+    return make(x, first & (rank <= 3) & above & ready, x.times(x.c, 0.90),
                 exit=first & ((rank > 4) | ~above) & ready)
 
 
@@ -455,11 +471,11 @@ def high_volume_breakout(x):
 def canslim(x):
     if x.nifty is None:
         raise Unavailable("NIFTY 50 data could not be loaded.")
-    own = x.c / x.c.shift(126) - 1
-    market = x.nifty / x.nifty.shift(126) - 1
+    own = x.gain(x.c / x.c.shift(126))
+    market = x.gain(x.nifty / x.nifty.shift(126))
     uptrend = (x.nifty > x.nifty.rolling(50).mean()) & (x.nifty > x.nifty.rolling(200).mean())
     cond = (x.c > x.hh(50)) & (own > market) & uptrend & (x.v >= 1.4 * x.avg_volume(50))
-    return make(x, fresh(cond), x.c * 0.92, target=x.c * 1.22, exit=x.c < x.sma(50))
+    return make(x, fresh(cond), x.times(x.c, 0.92), target=x.times(x.c, 1.22), exit=x.c < x.sma(50))
 
 
 # ---------------------------------------------------------------- price action
@@ -495,7 +511,7 @@ def demand_zone(x):
     def find(t):
         i = t - 3
         if h[i] - l[i] < 0.8 * atr[i] and c[t] - h[i] >= 2 * atr[i]:
-            return {"low": l[i], "high": h[i], "floor": l[i] * (1 - x.pct(0.005)), "base": i, "first_touch_only": True}
+            return {"low": l[i], "high": h[i], "floor": x.times(l[i], 1 - x.pct(0.005)), "base": i, "first_touch_only": True}
 
     return _zone_retests(x, find, expiry=120)
 
@@ -503,7 +519,7 @@ def demand_zone(x):
 def engulfing(x):
     o, c = x.o, x.c
     cond = ((c.shift(1) < o.shift(1)) & (c > o) & (o <= c.shift(1)) & (c >= o.shift(1))
-            & (c.shift(1) < c.shift(6)) & (x.l <= x.l.rolling(20).min() * (1 + x.pct(0.03))))
+            & (c.shift(1) < c.shift(6)) & (x.l <= x.times(x.l.rolling(20).min(), 1 + x.pct(0.03))))
     return make(x, cond, x.l.rolling(2).min(), trigger=x.h, target_r=2)
 
 
@@ -512,8 +528,8 @@ def hammer(x):
     top = pd.concat([x.o, x.c], axis=1).max(axis=1)
     bottom = pd.concat([x.o, x.c], axis=1).min(axis=1)
     cond = ((bottom - x.l >= 2 * body) & (x.h - top <= body) & (x.h - x.l >= 0.5 * x.atr)
-            & (x.c < x.c.shift(5)) & (x.l <= x.l.rolling(20).min() * (1 + x.pct(0.03))))
-    return make(x, cond, x.l * 0.999, trigger=x.h, target_r=2)
+            & (x.c < x.c.shift(5)) & (x.l <= x.times(x.l.rolling(20).min(), 1 + x.pct(0.03))))
+    return make(x, cond, x.times(x.l, 0.999), trigger=x.h, target_r=2)
 
 
 def double_bottom(x):
@@ -529,7 +545,7 @@ def double_bottom(x):
                     continue
                 base = min(first, second)
                 peak = h[a:b + 1].max()
-                if peak >= base * (1 + x.pct(0.05)) and l[a:b + 1].min() >= base * (1 - x.pct(0.01)) and c[t] > peak >= c[t - 1]:
+                if peak >= x.times(base, 1 + x.pct(0.05)) and l[a:b + 1].min() >= x.times(base, 1 - x.pct(0.01)) and c[t] > peak >= c[t - 1]:
                     entry[t], stop[t], target[t] = True, second, c[t] + peak - base
                     break
         if highs:
@@ -538,7 +554,7 @@ def double_bottom(x):
                 if not (10 <= b - a <= 60 and abs(second / first - 1) <= x.pct(0.02) and t - b <= 40):
                     continue
                 trough = l[a:b + 1].min()
-                if trough <= max(first, second) * (1 - x.pct(0.05)) and c[t] < trough <= c[t - 1]:
+                if trough <= x.times(max(first, second), 1 - x.pct(0.05)) and c[t] < trough <= c[t - 1]:
                     sell[t] = True
                     break
     return make(x, entry, stop, target=target, exit=sell)
@@ -552,14 +568,14 @@ def head_shoulders(x):
             continue
         if len(lows) >= 3:
             (_, a, left), (_, m, head), (_, b, right) = lows[-3:]
-            if (head < (1 - x.pct(0.03)) * min(left, right) and abs(right / left - 1) <= x.pct(0.05)
+            if (head < x.times(min(left, right), 1 - x.pct(0.03)) and abs(right / left - 1) <= x.pct(0.05)
                     and b - a <= 120 and t - b <= 30):
                 neck = h[a:b + 1].max()
                 if c[t] > neck >= c[t - 1]:
                     entry[t], stop[t], target[t] = True, right, c[t] + neck - head
         if len(highs) >= 3:
             (_, a, left), (_, m, head), (_, b, right) = highs[-3:]
-            if (head > (1 + x.pct(0.03)) * max(left, right) and abs(right / left - 1) <= x.pct(0.05)
+            if (head > x.times(max(left, right), 1 + x.pct(0.03)) and abs(right / left - 1) <= x.pct(0.05)
                     and b - a <= 120 and t - b <= 30):
                 neck = l[a:b + 1].min()
                 if c[t] < neck <= c[t - 1]:
@@ -577,7 +593,7 @@ def order_block(x):
         for i in range(t - 1, t - 4, -1):
             if c[i] < o[i]:                              # last down candle
                 if c[t] - h[i] >= 2 * atr[i]:
-                    return {"low": l[i], "high": h[i], "floor": l[i] * (1 - x.pct(0.005)), "base": i,
+                    return {"low": l[i], "high": h[i], "floor": x.times(l[i], 1 - x.pct(0.005)), "base": i,
                             "first_touch_only": False}
                 return None
 
@@ -604,7 +620,7 @@ def liquidity_sweep(x):
             continue
         level = lows[-1][2]
         if l[t] < level < c[t]:
-            floor = l[t] * (1 - x.pct(0.005))
+            floor = x.times(l[t], 1 - x.pct(0.005))
             entry[t], stop[t], target[t] = True, floor, swing_target(highs[-1][2], c[t], floor)
     return make(x, entry, stop, target=target)
 
@@ -616,9 +632,9 @@ def break_of_structure(x):
     for t, highs, lows in x.walk():
         if pending:
             level, since = pending
-            if t - since > 10 or c[t] < level * (1 - x.pct(0.02)):
+            if t - since > 10 or c[t] < x.times(level, 1 - x.pct(0.02)):
                 pending = None
-            elif l[t] <= level * (1 + x.pct(0.01)) and c[t] > level:
+            elif l[t] <= x.times(level, 1 + x.pct(0.01)) and c[t] > level:
                 entry[t], stop[t] = True, lows[-1][2]
                 pending = None
         if t and highs and len(lows) >= 2 and lows[-1][2] > lows[-2][2]:

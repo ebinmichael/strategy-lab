@@ -25,7 +25,7 @@ def closing_strength(x):
 
 
 def near_low(x):
-    return x.l.rolling(3).min() <= x.l.rolling(20).min() * (1 + x.pct(0.02))
+    return x.l.rolling(3).min() <= x.times(x.l.rolling(20).min(), 1 + x.pct(0.02))
 
 
 def empty(x):
@@ -82,7 +82,7 @@ def _bands(x):
       "20 SMA", "Close below 20 SMA")
 def squeeze_breakout(x):
     mid, spread = _bands(x)
-    width = 4 * spread / mid
+    width = 4 * spread / mid.abs()
     squeezed = (width <= width.rolling(100).min() * 1.05).astype(float)
     cond = (squeezed.rolling(5).max().shift(1) == 1) & (x.c > mid + 2 * spread)
     return make(x, fresh(cond), mid, exit=x.c < mid)
@@ -133,9 +133,9 @@ def breakout_retest(x):
     for t in range(21, x.n):
         if pending:
             level, since = pending
-            if t - since > 10 or c[t] < level * (1 - x.pct(0.02)):
+            if t - since > 10 or c[t] < x.times(level, 1 - x.pct(0.02)):
                 pending = None
-            elif l[t] <= level * (1 + x.pct(0.005)) and c[t] > level:
+            elif l[t] <= x.times(level, 1 + x.pct(0.005)) and c[t] > level:
                 entry[t], stop[t], pending = True, level - atr[t], None
                 continue
         if not pending and c[t] > level_before[t] and not c[t - 1] > level_before[t - 1]:
@@ -147,7 +147,7 @@ def breakout_retest(x):
       "Low of the base, at most 8%", "Close below 50 SMA", tfs=LONG)
 def flat_base(x):
     top, floor = x.hh(25), x.ll(25)
-    cond = (((top - floor) / top <= x.pct(0.12)) & (x.c.shift(25) / x.c.shift(75) - 1 >= x.pct(0.20))
+    cond = (((top - floor) / top.abs() <= x.pct(0.12)) & (x.gain(x.c.shift(25) / x.c.shift(75)) >= x.pct(0.20))
             & (x.c > top))
     return make(x, fresh(cond), floor, exit=x.c < x.sma(50), max_stop=x.pct(0.08))
 
@@ -190,7 +190,7 @@ def heikin(x):
     opened, closed, low = ind.heikin_ashi(x.o, x.h, x.l, x.c)
     green = closed > opened
     cond = (green & green.shift(1, fill_value=False) & ~green.shift(2, fill_value=True)
-            & (low >= opened * 0.9999))
+            & (low >= x.times(opened, 0.9999)))
     return make(x, cond, low_of(x, 3), exit=~green)
 
 
@@ -266,7 +266,7 @@ def _to_high(x, stop, n=20):
       "5-candle low", "Previous 20-candle high, at least 1.5R")
 def sma50_pullback(x):
     line = x.sma(50)
-    cond = ((x.c > x.sma(200)) & (line > line.shift(10)) & (x.l <= line * (1 + x.pct(0.01)))
+    cond = ((x.c > x.sma(200)) & (line > line.shift(10)) & (x.l <= x.times(line, 1 + x.pct(0.01)))
             & (x.c > line) & (x.c > x.o))
     stop = low_of(x, 5)
     return make(x, cond, stop, target=_to_high(x, stop))
@@ -345,7 +345,7 @@ def zscore(x):
 def stretched(x):
     below = (x.c < x.ema(20) - 3 * x.atr).astype(float)
     cond = (below.rolling(3).max() == 1) & (x.c > x.o) & (x.c > x.c.shift(1))
-    return make(x, cond, low_of(x, 3) * (1 - x.pct(0.005)), exit=x.c >= x.ema(20))
+    return make(x, cond, x.times(low_of(x, 3), 1 - x.pct(0.005)), exit=x.c >= x.ema(20))
 
 
 @rule(80, "Keltner lower band", MR, "Close back above 20 EMA - 2 ATR", "3-candle low", "Close at 20 EMA")
@@ -475,7 +475,7 @@ def rsi_momentum(x):
 @rule(95, "Rate of change surge", MO, "20-candle rate of change at a 100-candle high", "2x ATR",
       "Rate of change below zero")
 def roc_surge(x):
-    change = x.c / x.c.shift(20) - 1
+    change = x.gain(x.c / x.c.shift(20))
     cond = (change > change.rolling(100).max().shift(1)) & (change > 0)
     return make(x, fresh(cond), atr_stop(x), exit=change < 0)
 
@@ -492,16 +492,16 @@ def wide_range(x):
       "Monthly check finds price under 50 SMA", tfs=DAILY)
 def near_high(x):
     first = month_start(x)
-    cond = first & (x.c >= 0.95 * x.h.rolling(250).max()) & (x.c > x.sma(50))
-    return make(x, cond, x.c * 0.90, exit=first & (x.c < x.sma(50)))
+    cond = first & (x.c >= x.times(x.h.rolling(250).max(), 0.95)) & (x.c > x.sma(50))
+    return make(x, cond, x.times(x.c, 0.90), exit=first & (x.c < x.sma(50)))
 
 
 @rule(98, "12-month momentum", MO, "Monthly check: price higher than a year ago", "15% below",
       "Monthly check finds it lower than a year ago", tfs=DAILY)
 def year_momentum(x):
     first = month_start(x)
-    change = x.c / x.c.shift(250) - 1
-    return make(x, first & (change > 0), x.c * 0.85, exit=first & (change <= 0))
+    change = x.gain(x.c / x.c.shift(250))
+    return make(x, first & (change > 0), x.times(x.c, 0.85), exit=first & (change <= 0))
 
 
 # ---------------------------------------------------------------- price action
@@ -561,7 +561,7 @@ def soldiers(x):
 @rule(104, "Tweezer bottom", PA, "Two candles with the same low, red then green, near a low; buy above the high",
       "That low", "2R target")
 def tweezer(x):
-    cond = (((x.l - x.l.shift(1)).abs() <= x.l * x.pct(0.002)) & (x.c.shift(1) < x.o.shift(1))
+    cond = (((x.l - x.l.shift(1)).abs() <= x.l.abs() * x.pct(0.002)) & (x.c.shift(1) < x.o.shift(1))
             & (x.c > x.o) & near_low(x))
     return make(x, cond, low_of(x, 2), trigger=x.h, target_r=2)
 
@@ -577,7 +577,7 @@ def _wicks(x):
 def inverted_hammer(x):
     upper, lower, body, size = _wicks(x)
     cond = (upper >= 2 * body) & (lower <= body) & (size >= 0.5 * x.atr) & (x.c < x.c.shift(5)) & near_low(x)
-    return make(x, cond, x.l * (1 - x.pct(0.001)), trigger=x.h, target_r=2)
+    return make(x, cond, x.times(x.l, 1 - x.pct(0.001)), trigger=x.h, target_r=2)
 
 
 @rule(106, "Dragonfly doji", PA, "Tiny body with a long lower wick near a low; buy above the high", "Candle low",
@@ -585,7 +585,7 @@ def inverted_hammer(x):
 def dragonfly(x):
     upper, lower, body, size = _wicks(x)
     cond = (body <= 0.1 * size) & (lower >= 0.6 * size) & (size >= 0.5 * x.atr) & near_low(x)
-    return make(x, cond, x.l * (1 - x.pct(0.001)), trigger=x.h, target_r=2)
+    return make(x, cond, x.times(x.l, 1 - x.pct(0.001)), trigger=x.h, target_r=2)
 
 
 @rule(107, "Outside candle reversal", PA, "Takes out both ends of the previous candle and closes above its high",
@@ -606,7 +606,7 @@ def triple_bottom(x):
         points = [p for _, _, p in lows[-3:]]
         a, b = lows[-3][1], lows[-1][1]
         floor = min(points)
-        if b - a > 120 or t - b > 40 or max(points) / floor - 1 > x.pct(0.025):
+        if b - a > 120 or t - b > 40 or x.gain(max(points) / floor) > x.pct(0.025):
             continue
         neck = h[a:b + 1].max()
         if c[t] > neck >= c[t - 1]:
@@ -626,7 +626,7 @@ def breaker(x):
             continue
         _, at, level = highs[-1]
         if lows[-2][1] < at < lows[-1][1] and c[t] > level >= c[t - 1]:
-            zones[t] = {"low": l[at], "high": h[at], "floor": lows[-1][2] * (1 - x.pct(0.005)),
+            zones[t] = {"low": l[at], "high": h[at], "floor": x.times(lows[-1][2], 1 - x.pct(0.005)),
                         "base": at, "first_touch_only": False}
     return _zone_retests(x, zones.get, expiry=40)
 
@@ -650,7 +650,7 @@ def optimal_entry(x):
         deepest = l[top_at + 1:t + 1].min()
         in_zone = top - 0.79 * leg <= l[max(t - 1, top_at + 1):t + 1].min() <= top - 0.62 * leg
         if in_zone and deepest >= top - 0.79 * leg and c[t] > o[t] and c[t] > h[t - 1]:
-            entry[t], stop[t], target[t] = True, start * (1 - x.pct(0.002)), top
+            entry[t], stop[t], target[t] = True, x.times(start, 1 - x.pct(0.002)), top
     return make(x, entry, stop, target=target)
 
 
@@ -664,7 +664,7 @@ def equal_lows(x):
             continue
         level = min(lows[-1][2], lows[-2][2])
         if l[t] < level < c[t]:
-            floor = l[t] * (1 - x.pct(0.005))
+            floor = x.times(l[t], 1 - x.pct(0.005))
             entry[t], stop[t], target[t] = True, floor, swing_target(highs[-1][2], c[t], floor)
     return make(x, entry, stop, target=target)
 
@@ -674,7 +674,7 @@ def equal_lows(x):
 def spring(x):
     floor, top = x.ll(30), x.hh(30)
     cond = ((x.l < floor) & (x.c > floor) & (top - floor <= 10 * x.atr) & (x.v >= x.avg_volume(20)))
-    return make(x, cond, x.l * (1 - x.pct(0.003)), target=top)
+    return make(x, cond, x.times(x.l, 1 - x.pct(0.003)), target=top)
 
 
 # ---------------------------------------------------------------- calendar
@@ -685,14 +685,14 @@ def turn_of_month(x):
     late = pd.Series(x.dates.day >= 25, index=x.dates)
     month = x.dates.year * 12 + x.dates.month
     day_of_month = pd.Series(1, index=x.dates).groupby(month).cumsum()
-    return make(x, fresh(late), x.c * 0.95, exit=day_of_month == 3)
+    return make(x, fresh(late), x.times(x.c, 0.95), exit=day_of_month == 3)
 
 
 @rule(114, "Monday to Friday", CAL, "Buy after Friday's close (Monday open)", "5% below", "Sell at Friday's open",
       tfs=DAILY, note="Holidays shift the days")
 def week_hold(x):
     weekday = pd.Series(x.dates.day_of_week, index=x.dates)
-    return make(x, weekday == 4, x.c * 0.95, exit=weekday == 3)
+    return make(x, weekday == 4, x.times(x.c, 0.95), exit=weekday == 3)
 
 
 @rule(115, "Turnaround Tuesday", CAL, "Monday closes lower; buy Tuesday's open", "3x ATR",

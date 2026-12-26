@@ -103,9 +103,9 @@ def index_limit(session, strategy, since):
 
     Returns (date to start from, note to show or None).
     """
-    if strategy["id"] in USES_NIFTY:
+    if strategy["base"] in USES_NIFTY:           # the short twin needs the same index
         symbol = "^NSEI"
-    elif strategy["id"] in USES_SECTOR:
+    elif strategy["base"] in USES_SECTOR:
         symbol = session.stock().sector
     else:
         return since, None
@@ -144,8 +144,11 @@ def _run(session, strategy, since, until, cost, timeframe, square_off):
     dates = stock.dates[:end + 1]
     clock = (stock.day[:end + 1], stock.minute[:end + 1]) if day_mode else None
     trades = engine.simulate(o, h, l, c, sig, start, cost, session=clock)
-    for t in trades:
-        t["entry_date"], t["exit_date"] = dates[t["entry_i"]], dates[t["exit_i"]]
+    # All dates at once: looking them up one by one is slow with thousands of trades.
+    bought = dates[np.array([t["entry_i"] for t in trades], dtype=int)]
+    sold = dates[np.array([t["exit_i"] for t in trades], dtype=int)]
+    for t, first, last in zip(trades, bought, sold):
+        t["entry_date"], t["exit_date"] = first, last
         t["hold"] = t["exit_i"] - t["entry_i"] + 1
     wanted = sig.entry[start:end + 1]
     if day_mode:
@@ -156,7 +159,7 @@ def _run(session, strategy, since, until, cost, timeframe, square_off):
         trading_days = (end - start + 1) * (5 if timeframe == "1wk" else 1)
     in_time = not day_mode or stock.minute[-1] + stock.minutes < engine.LAST_ENTRY
     return {
-        "trades": trades, "signal_dates": list(dates[start:][wanted]),
+        "trades": trades, "signal_dates": dates[start:][wanted],
         "curve": engine.equity_curve(c, trades, start, cost),
         "dates": dates[start:], "close": c[start:], "hold_curve": c[start:] / c[start],
         "signal_now": bool(sig.entry[-1]) and in_time,     # always about the latest candle
@@ -166,7 +169,7 @@ def _run(session, strategy, since, until, cost, timeframe, square_off):
 
 def run(session, strategy, since, until, cost, timeframe="1d", square_off=True):
     base = {"id": strategy["id"], "name": strategy["name"], "group": strategy["group"],
-            "style": strategy["style"], "note": strategy["note"]}
+            "style": strategy["style"], "side": strategy["side"], "note": strategy["note"]}
     if timeframe not in strategy["tfs"]:
         return {**base, "status": "unavailable", "reason": why_not(strategy, timeframe)}, None
     try:

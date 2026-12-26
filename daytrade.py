@@ -68,7 +68,7 @@ def orb_volume(x):
 def orb_retest(x):
     high, low = x.opening(15)
     broke_before = x.by_day((x.c > high).astype(int)).cumsum().shift(1) > 0
-    cond = broke_before & (x.l <= high * 1.001) & (x.c > high) & (x.c > x.o)
+    cond = broke_before & (x.l <= x.times(high, 1.001)) & (x.c > high) & (x.c > x.o)
     return make(x, once(x, cond), (high + low) / 2, target_r=2)
 
 
@@ -87,7 +87,7 @@ def first_candle(x):
       tfs=INTRADAY)
 def open_low(x):
     high, low, later = _first_candle(x)
-    flat = (x.day_open - low) / x.day_open <= 0.0005
+    flat = (x.day_open - low) / x.day_open.abs() <= 0.0005
     return make(x, once(x, flat & later & (x.c > high)), x.day_low_so_far, target_r=2)
 
 
@@ -96,8 +96,8 @@ def open_low(x):
 @rule(24, "VWAP reversion", VW, "1.5% below VWAP with a green turn-up candle", "Day's low",
       "VWAP, or square off at 3:15 pm", tfs=INTRADAY)
 def vwap_reversion(x):
-    cond = (x.c < x.vwap * 0.985) & (x.c > x.o) & (x.c > x.h.shift(1)) & (x.bar_no >= 3)
-    return make(x, once(x, cond), x.day_low_so_far * 0.999, moving_target=x.vwap)
+    cond = (x.c < x.times(x.vwap, 0.985)) & (x.c > x.o) & (x.c > x.h.shift(1)) & (x.bar_no >= 3)
+    return make(x, once(x, cond), x.times(x.day_low_so_far, 0.999), moving_target=x.vwap)
 
 
 @rule(123, "VWAP crossover", VW, "Close crosses above VWAP after the first 15 minutes", "5-candle low",
@@ -111,7 +111,7 @@ def vwap_cross(x):
       "Half an ATR below VWAP", "Day's high (2R if closer than 1R)", tfs=UPTO30)
 def vwap_pullback(x):
     above = (x.c > x.vwap).astype(float).rolling(6).sum().shift(1) == 6
-    cond = (x.bar_no >= 6) & above & (x.l <= x.vwap * 1.001) & (x.c > x.vwap) & (x.c > x.o)
+    cond = (x.bar_no >= 6) & above & (x.l <= x.times(x.vwap, 1.001)) & (x.c > x.vwap) & (x.c > x.o)
     stop = np.minimum(x.l, x.vwap) - 0.5 * x.atr
     return make(x, once(x, cond), stop, target=target_or_2r(x, x.day_high_before, stop))
 
@@ -157,7 +157,7 @@ def pdh_breakout(x):
 def pdl_bounce(x):
     low = x.yesterday("l")
     cond = (x.day_open >= low) & (x.l < low) & (x.c > low) & (x.c > x.o)
-    return make(x, once(x, cond), x.day_low_so_far * 0.999, target_r=2)
+    return make(x, once(x, cond), x.times(x.day_low_so_far, 0.999), target_r=2)
 
 
 @rule(130, "Red to green", LV, "Opens below yesterday's close, then closes above it", "Day's low", EXIT,
@@ -183,7 +183,7 @@ def _cpr(x):
       "Bottom of the CPR", EXIT, tfs=INTRADAY)
 def cpr_breakout(x):
     pivot, bottom, top = _cpr(x)
-    narrow = (top - bottom) / pivot <= 0.0025
+    narrow = (top - bottom) / pivot.abs() <= 0.0025
     return make(x, once(x, narrow & (x.day_open <= top) & (x.c > top)), bottom, target_r=2)
 
 
@@ -242,8 +242,8 @@ def camarilla_bounce(x):
 def gap_fill(x):
     high, _ = x.opening(15)
     previous = x.yesterday("c")
-    cond = (x.day_open <= previous * 0.98) & (x.c > high)
-    return make(x, once(x, cond), x.day_low_so_far * 0.999, target=previous)
+    cond = (x.day_open <= x.times(previous, 0.98)) & (x.c > high)
+    return make(x, once(x, cond), x.times(x.day_low_so_far, 0.999), target=previous)
 
 
 @rule(28, "Gap and go", GAP, "Gap up 3%+ with volume, then close above the first 15-minute high",
@@ -251,7 +251,7 @@ def gap_fill(x):
 def gap_and_go(x):
     high, low = x.opening(15)
     volume, usual = x.opening_volume(15)
-    cond = ((x.day_open >= x.yesterday("c") * 1.03) & (usual.isna() | (volume >= 1.5 * usual))
+    cond = ((x.day_open >= x.times(x.yesterday("c"), 1.03)) & (usual.isna() | (volume >= 1.5 * usual))
             & (x.c > high))
     return make(x, once(x, cond), low, target_r=2)
 
@@ -262,7 +262,7 @@ def strong_open(x):
     high, low = x.opening(15)
     inside = pd.Series(x.minute < 15, index=x.dates)
     range_close = x.by_day(x.c.where(inside)).transform("last")
-    strong = (range_close / x.day_open - 1 >= 0.01) & (range_close >= low + 0.8 * (high - low))
+    strong = (x.gain(range_close / x.day_open) >= 0.01) & (range_close >= low + 0.8 * (high - low))
     return make(x, once(x, x.after(15) & strong), low, target_r=2)
 
 
@@ -293,14 +293,14 @@ def lunch_range(x):
       "Yesterday's close, or 3:15 pm", tfs=INTRADAY)
 def gap_reversal(x):
     previous = x.yesterday("c")
-    cond = (x.day_open <= previous * 0.985) & (x.c > x.day_open) & (x.c > x.o) & x.after(15)
-    return make(x, once(x, cond), x.day_low_so_far * 0.999, target=previous)
+    cond = (x.day_open <= x.times(previous, 0.985)) & (x.c > x.day_open) & (x.c > x.o) & x.after(15)
+    return make(x, once(x, cond), x.times(x.day_low_so_far, 0.999), target=previous)
 
 
 @rule(142, "Gap up holds VWAP", GAP, "Gap up 1.5%+, pulls back to VWAP and closes above it", "Day's low",
       "Day's high (2R if closer than 1R)", tfs=INTRADAY)
 def gap_hold(x):
-    cond = ((x.day_open >= x.yesterday("c") * 1.015) & (x.l <= x.vwap * 1.002) & (x.c > x.vwap)
+    cond = ((x.day_open >= x.times(x.yesterday("c"), 1.015)) & (x.l <= x.times(x.vwap, 1.002)) & (x.c > x.vwap)
             & (x.c > x.o) & x.after(15))
     stop = x.day_low_so_far
     return make(x, once(x, cond), stop, target=target_or_2r(x, x.day_high_before, stop))

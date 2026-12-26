@@ -1,4 +1,9 @@
-"""Puts every strategy in one list. New rules go in extra.py or daytrade.py."""
+"""Puts every strategy in one list.
+
+Numbers 1-146 are single rules (strategies.py, extra.py, daytrade.py). After them come the
+families (families.py, day_families.py: one idea with several settings), and mirror.py adds
+the short side of everything.
+"""
 import daytrade  # noqa: F401  (importing registers the rules)
 import extra     # noqa: F401
 import strategies as s
@@ -46,6 +51,12 @@ add(40, "Change of character", SM, s.change_of_character, "In a downtrend, close
 add(41, "Results run-up", E, s.results_runup, "About 12 trading days before results, above 50 SMA", "7% below", "Day before results", tfs=DAILY, note="Needs a dates file")
 add(42, "Dividend capture", E, s.dividend_capture, "Two trading days before the ex-date", "5% below", "Open of the ex-date (dividend counted)", tfs=DAILY)
 add(43, "Index rebalancing", E, s.index_rebalancing, "Day after the inclusion announcement", "6% below", "Effective date", tfs=DAILY, note="Needs a dates file")
+
+import families      # noqa: E402, F401  (registered after the classic numbers are taken)
+import day_families  # noqa: E402, F401
+import mirror        # noqa: E402
+
+mirror.add_shorts()
 
 STRATEGIES = [RULES[number] for number in sorted(RULES)]
 BY_ID = {item["id"]: item for item in STRATEGIES}

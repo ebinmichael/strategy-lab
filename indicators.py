@@ -181,7 +181,7 @@ def vortex(h, l, c, n=14):
 
 
 def trix(c, n=15, signal=9):
-    line = ema(ema(ema(c, n), n), n).pct_change(fill_method=None) * 100
+    line = change(ema(ema(ema(c, n), n), n)) * 100
     return line, line.rolling(signal).mean()
 
 
@@ -196,3 +196,152 @@ def pivots(values, k, highs):
         if (window.argmax() if highs else window.argmin()) == k:
             out.append((i + k, i, float(values[i])))
     return out
+
+# ---------------------------------------------------------------- used by the strategy families
+
+def change(c, n=1):
+    """Fraction moved over n candles. On mirrored (negative) prices a fall counts as a rise."""
+    moved = c / c.shift(n) - 1
+    return moved.where(~(c.shift(n) < 0), -moved)
+
+
+def dema(c, n):
+    one = ema(c, n)
+    return 2 * one - ema(one, n)
+
+
+def tema(c, n):
+    one = ema(c, n)
+    two = ema(one, n)
+    return 3 * one - 3 * two + ema(two, n)
+
+
+def zlema(c, n):
+    return ema(c + (c - c.shift((n - 1) // 2)), n)
+
+
+def vwma(c, v, n):
+    return (c * v).rolling(n).sum() / v.rolling(n).sum().replace(0, np.nan)
+
+
+def kama(c, n=10):
+    """Kaufman's adaptive average: fast in a clean move, slow in noise."""
+    moved = (c - c.shift(n)).abs()
+    noise = c.diff().abs().rolling(n).sum().replace(0, np.nan)
+    speed = ((moved / noise).fillna(0) * (2 / 3 - 2 / 31) + 2 / 31) ** 2
+    values, rate = c.to_numpy(), speed.to_numpy()
+    out = np.full(len(values), np.nan)
+    if len(values) > n:
+        level = values[n - 1]
+        for t in range(n, len(values)):
+            level += rate[t] * (values[t] - level)
+            out[t] = level
+    return pd.Series(out, index=c.index)
+
+
+def linreg(c, n):
+    """Least-squares line over the last n candles: (its value now, its slope)."""
+    x = np.arange(n, dtype=float) - (n - 1) / 2
+    slope = rolling_rows(c, n, lambda w: w @ x / (x @ x))
+    return c.rolling(n).mean() + slope * (n - 1) / 2, slope
+
+
+def stoch_rsi(c, n=14, smooth=3):
+    value = rsi(c, n)
+    low, high = value.rolling(n).min(), value.rolling(n).max()
+    k = (100 * (value - low) / (high - low).replace(0, np.nan)).rolling(smooth).mean()
+    return k, k.rolling(smooth).mean()
+
+
+def cmo(c, n=14):
+    change = c.diff()
+    up, down = change.clip(lower=0).rolling(n).sum(), (-change.clip(upper=0)).rolling(n).sum()
+    return 100 * (up - down) / (up + down).replace(0, np.nan)
+
+
+def ultimate(h, l, c):
+    before = c.shift(1)
+    low = pd.concat([l, before], axis=1).min(axis=1)
+    pressure = c - low
+    span = pd.concat([h, before], axis=1).max(axis=1) - low
+    a, b, d = (pressure.rolling(n).sum() / span.rolling(n).sum().replace(0, np.nan) for n in (7, 14, 28))
+    return 100 * (4 * a + 2 * b + d) / 7
+
+
+def awesome(h, l):
+    mid = (h + l) / 2
+    return mid.rolling(5).mean() - mid.rolling(34).mean()
+
+
+def fisher(h, l, n=9):
+    mid = (h + l) / 2
+    low, high = mid.rolling(n).min(), mid.rolling(n).max()
+    place = ((mid - low) / (high - low).replace(0, np.nan) - 0.5).to_numpy()
+    out = np.full(len(place), np.nan)
+    value = line = 0.0
+    for t in range(n - 1, len(place)):
+        step = place[t] if np.isfinite(place[t]) else 0.0
+        value = min(max(0.66 * step + 0.67 * value, -0.999), 0.999)
+        line = 0.5 * np.log((1 + value) / (1 - value)) + 0.5 * line
+        out[t] = line
+    return pd.Series(out, index=h.index)
+
+
+def tsi(c, long=25, short=13):
+    change = c.diff()
+    top = ema(ema(change, long), short)
+    bottom = ema(ema(change.abs(), long), short).replace(0, np.nan)
+    return 100 * top / bottom
+
+
+def kst(c):
+    def part(period, smooth):
+        return change(c, period).rolling(smooth).mean()
+
+    line = 100 * (part(10, 10) + 2 * part(15, 10) + 3 * part(20, 10) + 4 * part(30, 15))
+    return line, line.rolling(9).mean()
+
+
+def coppock(c):
+    return wma(change(c, 14) * 100 + change(c, 11) * 100, 10)
+
+
+def dpo(c, n=20):
+    return c - c.rolling(n).mean().shift(n // 2 + 1)
+
+
+def connors_rsi(c):
+    step = np.sign(c.diff().fillna(0).to_numpy())
+    streak = np.zeros(len(step))
+    for t in range(1, len(step)):
+        if step[t]:
+            streak[t] = streak[t - 1] + step[t] if streak[t - 1] * step[t] > 0 else step[t]
+    rank = rolling_rows(change(c), 100, lambda w: 100 * (w[:, :-1] < w[:, -1:]).mean(axis=1))
+    return (rsi(c, 3) + rsi(pd.Series(streak, index=c.index), 2) + rank) / 3
+
+
+def vigor(o, h, l, c, n=10):
+    def smooth(s):
+        return (s + 2 * s.shift(1) + 2 * s.shift(2) + s.shift(3)) / 6
+
+    line = smooth(c - o).rolling(n).sum() / smooth(h - l).rolling(n).sum().replace(0, np.nan)
+    return line, smooth(line)
+
+
+def ease_of_movement(h, l, v, n=14):
+    moved = ((h + l) / 2).diff()
+    box = v.replace(0, np.nan) / (h - l).replace(0, np.nan)
+    return (moved / box).rolling(n, min_periods=n // 2).mean()
+
+
+def klinger(h, l, c, v):
+    total = h + l + c
+    force = v * np.sign(total.diff()).fillna(0)
+    line = ema(force, 34) - ema(force, 55)
+    return line, ema(line, 13)
+
+
+def negative_volume(c, v):
+    """Price changes of quieter candles only."""
+    moved = change(c).where(v < v.shift(1), 0.0).fillna(0)
+    return (1 + moved).cumprod()
