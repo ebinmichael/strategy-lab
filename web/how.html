@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How it works · Strategy Lab</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main class="prose">
+  <header class="hero">
+    <h1>How Strategy Lab works</h1>
+    <p>It takes a trading rule, replays it on the past prices of one stock, and shows what would have happened.</p>
+    <nav class="herolinks"><a href="/">← Back to Strategy Lab</a></nav>
+  </header>
+
+  <section class="card blue">
+    <h2>Four steps</h2>
+    <ol>
+      <li><b>Pick a stock.</b> Type a letter and choose from the list of NSE stocks. For SME or BSE stocks, type the full symbol or name.</li>
+      <li><b>Pick the candle size and dates.</b> From 1 minute up to 1 week.</li>
+      <li><b>Pick strategies.</b> The classic 146 are selected at the start. You can take all buy, all short, day trading, swing or everything.</li>
+      <li><b>Run.</b> Results arrive one by one, and you can stop at any time. Click a result to see its rules, chart and trades.</li>
+    </ol>
+  </section>
+
+  <section class="card violet">
+    <h2>Where the prices come from</h2>
+    <p>Daily and weekly candles come from Yahoo Finance, adjusted for splits. Intraday candles come from Upstox for NSE stocks, and from Yahoo for BSE stocks or if Upstox does not answer.</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Candles</th><th>Upstox history</th><th>Yahoo history</th></tr></thead>
+      <tbody>
+        <tr><td>1 minute</td><td>last 1 year</td><td>about 8 days</td></tr>
+        <tr><td>5, 15, 30 minutes</td><td>since January 2022</td><td>about 60 days</td></tr>
+        <tr><td>1 hour</td><td>since January 2022</td><td>about 2 years</td></tr>
+      </tbody>
+    </table></div>
+    <p class="muted">Free data can have gaps and errors. Each test shows which source and dates it used.</p>
+  </section>
+
+  <section class="card teal">
+    <h2>How a trade is simulated</h2>
+    <p>The rules lean to the cautious side:</p>
+    <ul>
+      <li>A signal is decided when a candle closes. The trade happens at the next candle's open. A few patterns trade only if the next candle reaches a trigger price.</li>
+      <li>One position at a time. A strategy either buys first, or sells first (short).</li>
+      <li>If the stop and the target are both touched in one candle, the stop is counted first.</li>
+      <li>If the price jumps past the stop, the trade closes at the open, not at the stop price.</li>
+      <li>A cost is taken from every trade: 0.3% per round trip, or 0.1% for day trading. You can change it.</li>
+      <li>In day trading, no new trade starts from 3:00 pm and everything is closed at 3:15 pm.</li>
+      <li>Trades happen only inside your dates. Indicators use earlier prices to warm up, and nothing after the end date is used.</li>
+    </ul>
+  </section>
+
+  <section class="card pink">
+    <h2>The strategies</h2>
+    <p>There are 1,569 of them: 786 buy rules and 783 short rules. They cover breakouts, moving averages, trend following, momentum, pullbacks, mean reversion, volume, candlestick and chart patterns, price action, smart money, calendar events, and day trading ideas such as the opening range, VWAP, pivots and gaps.</p>
+    <p>Many are one idea with different settings, such as several moving average lengths. A short rule is the buy rule turned upside down.</p>
+  </section>
+
+  <section class="card orange">
+    <h2>Reading the results</h2>
+    <ul>
+      <li><b>Win rate:</b> the share of closed trades that made money after costs.</li>
+      <li><b>Average per trade:</b> what one trade made or lost on average.</li>
+      <li><b>Profit factor:</b> all the gains divided by all the losses. Above 1 means the gains were bigger.</li>
+      <li><b>Total return:</b> the result if all the capital went into each trade.</li>
+      <li><b>Max drawdown:</b> the worst fall from a high point along the way.</li>
+    </ul>
+    <div class="scroll"><table>
+      <thead><tr><th>Verdict</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><b>Held up</b></td><td>At least 20 trades, a positive average, profit factor of 1.3 or more, and still positive in the last 30% of the period (with 5 or more trades there).</td></tr>
+        <tr><td><b>Slightly positive</b></td><td>A positive average, but it misses one of the tests above.</td></tr>
+        <tr><td><b>Lost money</b></td><td>The average trade made nothing or lost.</td></tr>
+        <tr><td><b>Too few trades</b></td><td>Under 20 trades, so the numbers say very little.</td></tr>
+        <tr><td><b>No trades</b></td><td>The rule never gave a closed trade in these dates.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card violet">
+    <h2>What it cannot tell you</h2>
+    <ul>
+      <li>Past results do not tell what will happen next.</li>
+      <li>With so many strategies, some will look good by luck. Check the same one on other stocks and dates.</li>
+      <li>In the NSE cash market a short cannot be held overnight. Swing short results assume you could; in practice that needs futures, whose costs and margins are not included.</li>
+      <li>Only stocks that exist today can be picked, which makes results look better than they were.</li>
+      <li>Some rules are simplified, and chart patterns follow one exact definition each.</li>
+      <li>Futures, options, news and company fundamentals are not tested.</li>
+    </ul>
+    <p><b>This is for education only. It is not investment advice.</b></p>
+  </section>
+
+  <footer class="muted small">Built by <a href="https://ebinmichael.in/" target="_blank" rel="noopener">Ebin Michael</a> · <a href="/">Strategy Lab</a></footer>
+</main>
+<a class="coffee" href="https://ebinmichael.in/pay/" target="_blank" rel="noopener" aria-label="Buy me a coffee"><span aria-hidden="true">☕</span><b>Buy me a coffee</b></a>
+</body>
+</html>

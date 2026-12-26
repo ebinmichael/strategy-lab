@@ -169,5 +169,24 @@ tbody tr.pick{cursor:pointer}tbody tr.pick:hover,tbody tr.sel{background:var(--h
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--ink2);margin-bottom:4px}
 .key{display:inline-block;width:12px;height:3px;vertical-align:middle;margin-right:5px}
 footer{margin-top:22px;text-align:center}
+footer a,.prose a{color:var(--brand);font-weight:600}
 
-@media (max-width:640px){h1{font-size:24px}.hero svg{display:none}.card{padding:13px}.library{grid-template-columns:1fr}}
+/* credit and how it works */
+.herolinks{position:relative;display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.hero .herolinks a{color:#fff;font-weight:700}
+.prose{max-width:860px}
+.prose .card{line-height:1.6}.prose .card p{margin:10px 0 0}
+.prose ol,.prose ul{margin:10px 0 0;padding-left:20px}.prose li+li{margin-top:6px}
+.prose table{margin-top:10px}
+.prose th,.prose td{text-align:left;white-space:normal;vertical-align:top}
+.prose th{position:static;cursor:default}
+
+/* floating coffee button */
+.coffee{position:fixed;right:18px;bottom:18px;z-index:5;display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 20px;border-radius:99px;background:#ffdd00;color:#1c1705;text-decoration:none;box-shadow:0 8px 24px rgba(0,0,0,.28);transition:transform .12s}
+.coffee:hover{transform:translateY(-2px)}
+.coffee:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+.coffee span{font-size:21px;line-height:1}
+main{padding-bottom:88px}
+
+@media (max-width:640px){h1{font-size:24px}.hero svg{display:none}.card{padding:13px}.library{grid-template-columns:1fr}
+  .coffee{right:12px;bottom:12px;width:50px;height:50px;padding:0}.coffee b{display:none}.runbar{padding-right:62px}}
